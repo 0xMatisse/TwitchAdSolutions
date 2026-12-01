@@ -40,7 +40,7 @@ twitch-brave-fix.js text/javascript
                 configurable: true,
             });
         }
-    } catch (_e) { /* non-configurable on some Brave builds; accept the risk */ }
+    } catch (_e) {} // non-configurable on some Brave builds; accept the risk
     // Rebrand navigator.userAgentData so in-page JS checking the brands array sees "Google Chrome"
     // instead of "Brave". Twitch can call getHighEntropyValues(['brands']) directly to fingerprint
     // the session — overrides both the sync `brands` getter and the async `getHighEntropyValues`
@@ -72,7 +72,7 @@ twitch-brave-fix.js text/javascript
                 };
             }
         }
-    } catch (_e) { /* read-only on some builds — fall through */ }
+    } catch (_e) {} // read-only on some builds — fall through
     // Diagnostic fetch hook — no recovery path here, just surfaces a single console line
     // when Twitch's gateway rejects an interceptable request with a top-level `errors`
     // field. Tells the user that JS-surface spoofs alone weren't enough for this session

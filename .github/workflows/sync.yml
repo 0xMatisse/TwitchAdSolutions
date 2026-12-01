@@ -29,15 +29,33 @@ jobs:
           git fetch upstream +refs/heads/master:refs/remotes/upstream/master
 
           git reset --hard upstream/master
-          git checkout "$BEFORE_SHA" -- .github/workflows/sync.yml
+          git checkout "$BEFORE_SHA" -- .github/workflows/sync.yml scripts/check-ubo.mjs
 
-          while IFS= read -r -d '' f; do
+          mapfile -d '' ubo_files < <(find . -type f -name '*-ublock-origin.js' -not -path './.git/*' -print0)
+
+          for f in "${ubo_files[@]}"; do
             if grep -q '^[[:space:]]*$' "$f"; then
               sed -i '/^[[:space:]]*$/d' "$f"
             fi
-          done < <(find . -type f -name '*-ublock-origin.js' -not -path './.git/*' -print0)
+          done
 
-          git add .github/workflows/sync.yml
+          node -e '
+            const fs = require("fs");
+            for (const f of process.argv.slice(1)) {
+              const raw = fs.readFileSync(f, "utf8");
+              const updated = raw.split("\n").map((line) => {
+                if (/^\s*\/\//.test(line)) {
+                  return line.replace(/fixtures\/\*\.json/g, "fixtures/<name>.json").replace(/\/\*/g, "/<x>");
+                }
+                return line.replace(/\{\s*\/\*\s*(.*?)\s*\*\/\s*\}$/, "{} // $1");
+              }).join("\n");
+              if (updated !== raw) fs.writeFileSync(f, updated);
+            }
+          ' "${ubo_files[@]}"
+
+          node scripts/check-ubo.mjs "${ubo_files[@]}"
+
+          git add .github/workflows/sync.yml scripts/check-ubo.mjs
           git add -u
 
           if git diff --cached --quiet "$BEFORE_SHA"; then
@@ -49,7 +67,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           if ! git diff --cached --quiet; then
-            git commit -m "Sync upstream and strip blank lines in uBlock scripts"
+            git commit -m "Sync upstream and sanitize uBlock scripts"
           fi
 
           git push --force origin HEAD:master
